@@ -27,7 +27,7 @@ foo.tex ──(u)platex / euptex──▶ foo.dvi ──dviavi──▶ foo.avi
 ## 使い方
 
 ```sh
-make link-bin                         # ビルドして ~/.local/bin/dviavi にリンク
+make install-bin                      # ビルドして ~/.local/bin/dviavi にコピー（cargo clean しても残る）
 sudo env "PATH=$PATH" make install    # dviavi.tex・dviavi.sty を TEXMFLOCAL に（リンク）して mktexlsr
 ```
 

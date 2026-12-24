@@ -3,11 +3,12 @@
 # make install    the TeX files into TEXMFLOCAL (as links to this repository,
 #                 so later edits need no reinstall) and mktexlsr; needs root:
 #                   sudo env "PATH=$PATH" make install
-# make link-bin   ~/.local/bin/dviavi -> target/release/dviavi (no root)
+# make install-bin   build and copy the program to ~/.local/bin/dviavi (no
+#                 root; a copy, so cargo clean leaves it there)
 TEXMFLOCAL ?= $(shell kpsewhich -var-value TEXMFLOCAL)
 BINDIR ?= $(HOME)/.local/bin
 
-.PHONY: all test install uninstall link-bin
+.PHONY: all test install uninstall install-bin
 all:
 	cargo build --release
 
@@ -27,6 +28,7 @@ uninstall:
 	rmdir $(TEXMFLOCAL)/tex/generic/dviavi $(TEXMFLOCAL)/tex/latex/dviavi
 	mktexlsr $(TEXMFLOCAL)
 
-link-bin: all
+install-bin: all
 	mkdir -p $(BINDIR)
-	ln -sfn $(CURDIR)/target/release/dviavi $(BINDIR)/dviavi
+	$(RM) $(BINDIR)/dviavi
+	install -m 755 target/release/dviavi $(BINDIR)/dviavi
