@@ -15,7 +15,8 @@
         typed) and \\lyricnext between phrases
 
 T is the time of the UST's start in the video (`11.1475s`, `34b` = beats, `267f`);
-for mix it may also be `mark+T`, relative to \\dviaviMark{mark}.
+for mix it may also be `mark+T` or `mark-T`, relative to \\dviaviMark{mark}.
+A negative T (the UST starts before the video) cuts its leading rest short.
 
 Script syntax (one phrase per line, `#` starts a comment):
     token      keys typed for one note: the key completing the kana (the last
@@ -88,6 +89,10 @@ def read_ust(path):
 
 def parse_offset(s, fps, tempo):
     s = s.strip()
+    if s.startswith('-'):
+        return -parse_offset(s[1:], fps, tempo)
+    if s.startswith('+'):
+        s = s[1:]
     if s.endswith('ms'):
         return float(s[:-2]) / 1000
     if s.endswith('s'):
@@ -97,6 +102,20 @@ def parse_offset(s, fps, tempo):
     if s.endswith('f'):
         s = s[:-1]
     return float(s) / fps
+
+def trim_rest(notes, seconds):
+    """Cuts `seconds` off the rests at the start of `notes` (to 10 ticks, the
+    finest length MML spells), for a UST that starts before the video."""
+    left = seconds
+    for n in notes:
+        if not n.rest or left <= 0:
+            break
+        ticks = min(n.ticks, int(round(left * n.tempo / 60 * TICKS_PER_QUARTER / 10)) * 10)
+        n.ticks -= ticks
+        left -= ticks / TICKS_PER_QUARTER * 60 / n.tempo
+    if left > 0.01:
+        sys.exit('ust2dviavi.py: the UST starts %.2f s before the video, but has only %.2f s of rest there'
+                 % (seconds, seconds - left))
 
 # ---------------------------------------------------------------- mix
 
@@ -177,9 +196,13 @@ def cmd_mix(args):
         gain = parts[2] if len(parts) > 2 else '0dB'
         notes = read_ust(path)
         # `mark+T`: relative to a \dviaviMark, so frames added before it do not matter
-        m = re.match(r'([A-Za-z_]\w*)\+(.+)$', args.offset)
-        mark, rel = (m.group(1) + '+', m.group(2)) if m else ('', args.offset)
+        m = re.match(r'([A-Za-z_]\w*)([+-])(.+)$', args.offset)
+        mark, rel = (m.group(1) + '+', m.group(2) + m.group(3)) if m else ('', args.offset)
         offset = parse_offset(rel, 24000 / 1001, notes[0].tempo if notes else 120)
+        # starting before the video (or the mark): the leading rest is cut short
+        if offset < 0:
+            trim_rest(notes, -offset)
+            offset = 0.0
         name = re.sub(r'\W', '_', path.rsplit('/', 1)[-1].rsplit('.', 1)[0])
         print('track %s gain=%s' % (name, gain))
         lines = mml_of(notes, args.lyrics)
